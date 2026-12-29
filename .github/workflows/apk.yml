@@ -1,0 +1,99 @@
+name: Android APK build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    env:
+      GRADLE_MICROG_VERSION_WITHOUT_GIT: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android packages
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(command -v sdkmanager || find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          yes | "$SDKMANAGER" "ndk;27.0.12077973" "platforms;android-36" "build-tools;35.0.0" >/dev/null
+
+      - name: Build replacement libpot libraries
+        run: |
+          set -euo pipefail
+          TOOLCHAIN="$ANDROID_HOME/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          build_abi() {
+            abi="$1"
+            goarch="$2"
+            cc="$3"
+            goarm="${4:-}"
+            mkdir -p "dist/$abi"
+            if [ -n "$goarm" ]; then
+              GOARM="$goarm" GOOS=android GOARCH="$goarch" CGO_ENABLED=1 CC="$TOOLCHAIN/$cc" \
+                go build -buildmode=c-shared -trimpath -ldflags="-s -w" -o "dist/$abi/libpot.so" .
+            else
+              GOOS=android GOARCH="$goarch" CGO_ENABLED=1 CC="$TOOLCHAIN/$cc" \
+                go build -buildmode=c-shared -trimpath -ldflags="-s -w" -o "dist/$abi/libpot.so" .
+            fi
+            rm -f "dist/$abi/libpot.h"
+          }
+          build_abi arm64-v8a arm64 aarch64-linux-android21-clang
+          build_abi armeabi-v7a arm armv7a-linux-androideabi21-clang 7
+          build_abi x86 386 i686-linux-android21-clang
+          build_abi x86_64 amd64 x86_64-linux-android21-clang
+
+      - name: Check out Morphe MicroG 8.0.1
+        uses: actions/checkout@v4
+        with:
+          repository: MorpheApp/morphe-microg
+          ref: 8.0.1
+          path: microg-src
+          fetch-depth: 1
+
+      - name: Install replacement libpot libraries
+        run: |
+          set -euo pipefail
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            cp "dist/$abi/libpot.so" "microg-src/play-services-core/src/main/jniLibs/$abi/libpot.so"
+          done
+          sed -i 's|<string name="gms_app_name" translatable="false">Morphe MicroG</string>|<string name="gms_app_name" translatable="false">OpenLibPot MicroG</string>|' microg-src/play-services-core/src/main/res/values/strings.xml
+          grep -q 'OpenLibPot MicroG' microg-src/play-services-core/src/main/res/values/strings.xml
+
+      - name: Build MicroG APK
+        run: |
+          set -euo pipefail
+          cd microg-src
+          chmod +x gradlew
+          ./gradlew --no-daemon :play-services-core:assembleDefaultRelease
+
+      - name: Sign APK
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_ENTRY_ALIAS: ${{ secrets.KEYSTORE_ENTRY_ALIAS }}
+          KEYSTORE_ENTRY_PASSWORD: ${{ secrets.KEYSTORE_ENTRY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          APK="$(find microg-src/play-services-core/build/outputs/apk/default/release -maxdepth 1 -name '*.apk' | head -n 1)"
+          test -n "$APK"
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p dist
+          "$BT/zipalign" -f -p 4 "$APK" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.p12" --ks-key-alias "$KEYSTORE_ENTRY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEYSTORE_ENTRY_PASSWORD" --out dist/openlibpot-microg-8.0.1.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --print-certs dist/openlibpot-microg-8.0.1.apk | head -n 6
+          rm -f "$RUNNER_TEMP/release.p12"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openlibpot-microg-apk
+          path: dist/openlibpot-microg-8.0.1.apk
