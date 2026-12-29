@@ -16,12 +16,11 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - uses: android-actions/setup-android@v3
-
       - name: Install NDK
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "ndk;27.0.12077973"
+          SDKMANAGER="$(command -v sdkmanager || find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          yes | "$SDKMANAGER" "ndk;27.0.12077973" >/dev/null
 
       - name: Build libpot.so
         run: |
