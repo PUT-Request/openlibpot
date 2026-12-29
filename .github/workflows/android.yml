@@ -1,0 +1,59 @@
+name: Android JNI build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install NDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "ndk;27.0.12077973"
+
+      - name: Build libpot.so
+        run: |
+          set -euo pipefail
+          TOOLCHAIN="$ANDROID_HOME/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin"
+
+          build_abi() {
+            abi="$1"
+            goarch="$2"
+            cc="$3"
+            goarm="${4:-}"
+            mkdir -p "dist/$abi"
+            if [ -n "$goarm" ]; then
+              GOARM="$goarm" GOOS=android GOARCH="$goarch" CGO_ENABLED=1 CC="$TOOLCHAIN/$cc" \
+                go build -buildmode=c-shared -trimpath -ldflags="-s -w" -o "dist/$abi/libpot.so" .
+            else
+              GOOS=android GOARCH="$goarch" CGO_ENABLED=1 CC="$TOOLCHAIN/$cc" \
+                go build -buildmode=c-shared -trimpath -ldflags="-s -w" -o "dist/$abi/libpot.so" .
+            fi
+            rm -f "dist/$abi/libpot.so.h"
+            "$TOOLCHAIN/llvm-nm" -D --defined-only "dist/$abi/libpot.so" | grep -q "Java_org_microg_gms_potokens_RemoteService_nativeMintPoToken"
+            "$TOOLCHAIN/llvm-nm" -D --defined-only "dist/$abi/libpot.so" | grep -q "Java_org_microg_gms_potokens_RemoteService_nativeCompleteRequest"
+          }
+
+          build_abi arm64-v8a arm64 aarch64-linux-android21-clang
+          build_abi armeabi-v7a arm armv7a-linux-androideabi21-clang 7
+          build_abi x86 386 i686-linux-android21-clang
+          build_abi x86_64 amd64 x86_64-linux-android21-clang
+
+          file dist/*/libpot.so
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libpot-android
+          path: dist

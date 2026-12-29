@@ -415,6 +415,7 @@ contract above; the Go client computes the result directly.
 Files:
 
 - `pot_readable.go`: `CompleteRequest`, `MintPoToken`, PoW state generation and hash.
+- `jni_android.go`: Android JNI wrapper and error mapping.
 - `main.go`: CLI wrapper.
 - `go.mod`: module definition, standard library only.
 
@@ -439,6 +440,8 @@ cat input.bin | ./potclient mint > token.bin
 
 `complete` writes the modified JSON body to stdout unless `-out` is given.
 `mint` writes raw protobuf bytes to stdout unless `-out` is given.
+
+The GitHub Actions workflow builds Android JNI libraries for the four ABIs and uploads `lib/<abi>/libpot.so` files as the `libpot-android` artifact. The JNI wrapper exports the two `Java_org_microg_gms_potokens_RemoteService_*` symbols and maps the documented input errors to Java exceptions.
 
 The `nativeCompleteRequest` path returns the same salt as the original library
 for the vectors above. The `nativeMintPoToken` output decrypts with the fixed

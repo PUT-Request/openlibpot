@@ -8,6 +8,7 @@ OpenLibPot contains a Go implementation of the two native functions in `libpot.s
 
 - `pot_readable.go`: request PoW salt for `nativeCompleteRequest` and local PoToken mint for `nativeMintPoToken`.
 - `main.go`: command line wrapper.
+- `jni_android.go`: Android JNI exports for `libpot.so`.
 - `DOCUMENTATION.md`: binary layout, constants, algorithms, edge cases, and test vectors.
 - `LICENSE`: Zenith Source-Available No-Claude License (MITNC Strict).
 - `CLAUDE.md`: access policy for Claude and Anthropic tools.
@@ -32,6 +33,10 @@ cat input.bin | ./potclient mint > token.bin
 ```
 
 `complete` prints the JSON body with `,"salt":N` inserted before the closing brace. `mint` prints raw `PoTokenResultWrap` protobuf bytes. Use `-out` for a file.
+
+## Android JNI
+
+The GitHub Actions workflow `.github/workflows/android.yml` builds `libpot.so` for `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`, checks both JNI exports, and uploads them as the `libpot-android` artifact. The library exports `Java_org_microg_gms_potokens_RemoteService_nativeMintPoToken` and `Java_org_microg_gms_potokens_RemoteService_nativeCompleteRequest` for the existing `RemoteService` methods.
 
 ## Verification
 
