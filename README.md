@@ -36,7 +36,7 @@ cat input.bin | ./potclient mint > token.bin
 
 ## Android JNI
 
-The GitHub Actions workflow `.github/workflows/android.yml` builds `libpot.so` for `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`, checks both JNI exports, and uploads them as the `libpot-android` artifact. The library exports `Java_org_microg_gms_potokens_RemoteService_nativeMintPoToken` and `Java_org_microg_gms_potokens_RemoteService_nativeCompleteRequest` for the existing `RemoteService` methods.
+The GitHub Actions workflow `.github/workflows/android.yml` runs the Go tests, builds a host JNI library and calls both native methods from a JVM, then builds `libpot.so` for `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`, checks both JNI exports, and uploads them as the `libpot-android` artifact. The library exports `Java_org_microg_gms_potokens_RemoteService_nativeMintPoToken` and `Java_org_microg_gms_potokens_RemoteService_nativeCompleteRequest` for the existing `RemoteService` methods.
 
 ## Verification
 
