@@ -40,7 +40,7 @@ jobs:
               GOOS=android GOARCH="$goarch" CGO_ENABLED=1 CC="$TOOLCHAIN/$cc" \
                 go build -buildmode=c-shared -trimpath -ldflags="-s -w" -o "dist/$abi/libpot.so" .
             fi
-            rm -f "dist/$abi/libpot.so.h"
+            rm -f "dist/$abi/libpot.h"
             "$TOOLCHAIN/llvm-nm" -D --defined-only "dist/$abi/libpot.so" | grep -q "Java_org_microg_gms_potokens_RemoteService_nativeMintPoToken"
             "$TOOLCHAIN/llvm-nm" -D --defined-only "dist/$abi/libpot.so" | grep -q "Java_org_microg_gms_potokens_RemoteService_nativeCompleteRequest"
           }
