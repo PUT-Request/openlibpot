@@ -6,7 +6,7 @@ OpenLibPot contains a Go implementation of the two native functions in `libpot.s
 
 ## Files
 
-- `pot.go`: request PoW salt for `nativeCompleteRequest` and local PoToken mint for `nativeMintPoToken`.
+- `pot_readable.go`: request PoW salt for `nativeCompleteRequest` and local PoToken mint for `nativeMintPoToken`.
 - `main.go`: command line wrapper.
 - `DOCUMENTATION.md`: binary layout, constants, algorithms, edge cases, and test vectors.
 - `LICENSE`: Zenith Source-Available No-Claude License (MITNC Strict).

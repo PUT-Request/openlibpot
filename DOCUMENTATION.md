@@ -414,7 +414,7 @@ contract above; the Go client computes the result directly.
 
 Files:
 
-- `pot.go`: `CompleteRequest`, `MintPoToken`, PoW state generation and hash.
+- `pot_readable.go`: `CompleteRequest`, `MintPoToken`, PoW state generation and hash.
 - `main.go`: CLI wrapper.
 - `go.mod`: module definition, standard library only.
 
